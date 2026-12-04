@@ -2,6 +2,96 @@
 
 本项目通过 XRoboToolkit 获取 PICO 左右手柄位姿。终端输出每只手柄相对上一帧的平移和旋转，三维窗口在同一个追踪坐标系中显示两只手柄。用右手柄 **A** 开始录制，按 **B** 保存到 HDF5。
 
+## Conda 环境配置
+
+本项目在 Ubuntu 22.04 桌面和 ROS 2 Humble 上运行。`wbc-rl` 使用 Python 3.12 管理 PICO SDK 和启动命令。发布节点和实时三维界面使用系统 Python 3.10 加载 ROS 2，采集和回放使用同一版本的 Python，并在环境内单独安装 `h5py`。本机已有完整配置时，可直接跳到本节末尾的「验证环境」。
+
+### 1. 准备系统依赖
+
+先安装 Conda 和 ROS 2 Humble。实时采集还需要电脑端运行 XRoboToolkit PC Service 并连接头显。安装步骤见 [ROS 2 Humble 安装指南](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html) 和 [XRoboToolkit PC Service](https://github.com/XR-Robotics/XRoboToolkit-PC-Service)。
+
+```bash
+sudo apt update
+sudo apt install gnome-terminal python3-venv python3-numpy python3-scipy \
+    python3-matplotlib python3-pyqt5 python3-pil
+```
+
+如需显示 PICO 4 Ultra 手柄模型，再安装 `python3-vtk9` 和 `libassimp5`，并将 `PICO_UNITY_SDK` 指向本地 PICO Unity Integration SDK 的根目录。缺少模型时，界面会用方框和坐标轴显示位姿。
+
+### 2. 配置 wbc-rl
+
+下面的命令在同一个 Bash 终端执行。先用 `conda env list` 查看环境。如果列表中还没有 `wbc-rl`，用下面的命令创建它。
+
+```bash
+conda create -n wbc-rl python=3.12 pip
+```
+
+激活环境，在项目根目录安装 SDK，并将项目和 SDK 链接到启动程序使用的位置。这里固定使用本机验证过的 SDK 版本。[xrobotoolkit-sdk 1.1.0](https://pypi.org/project/xrobotoolkit-sdk/1.1.0/)
+
+```bash
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate wbc-rl
+cd ~/wbc-rl/pico_api
+python -m pip install 'xrobotoolkit-sdk==1.1.0'
+
+pico_runtime="$CONDA_PREFIX/share/pico_api"
+pico_sdk_dir=$(python -c 'import sysconfig; print(sysconfig.get_path("platlib") + "/xrobotoolkit_sdk")')
+mkdir -p "$pico_runtime"
+ln -sfnT "$PWD" "$pico_runtime/src"
+ln -sfnT "$pico_sdk_dir" "$pico_runtime/xrobotoolkit_sdk"
+```
+
+使用系统 Python 创建采集和回放的虚拟环境，使它能读取系统安装的 ROS、NumPy 和 Qt 包。下面的 `pip --python` 将 `h5py` 安装到这个虚拟环境中。
+
+```bash
+if [[ ! -x "$pico_runtime/recorder-venv/bin/python" ]]; then
+    /usr/bin/python3 -m venv --system-site-packages --without-pip "$pico_runtime/recorder-venv"
+fi
+python -m pip --python "$pico_runtime/recorder-venv/bin/python" install 'h5py==3.16.0'
+```
+
+### 3. 注册菜单使用的启动命令
+
+在新环境中执行一次。选项 `1` 和 `5` 分别从 `$CONDA_PREFIX/bin` 调用以下两个命令，选项 `6` 也会调用它们。
+
+```bash
+cat > "$CONDA_PREFIX/bin/pico-controller-ros2" <<'BASH'
+#!/usr/bin/env bash
+set -e
+pico_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../share/pico_api" && pwd)"
+source /opt/ros/humble/setup.bash
+export PYTHONPATH="$pico_dir${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 "$pico_dir/src/pico_controller_ros2.py" "$@"
+BASH
+
+cat > "$CONDA_PREFIX/bin/pico-data-collection" <<'BASH'
+#!/usr/bin/env bash
+set -e
+pico_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../share/pico_api" && pwd)"
+source /opt/ros/humble/setup.bash
+exec "$pico_dir/recorder-venv/bin/python" "$pico_dir/src/data_collection.py" "$@"
+BASH
+
+chmod +x "$CONDA_PREFIX/bin/pico-controller-ros2" "$CONDA_PREFIX/bin/pico-data-collection"
+```
+
+### 验证环境
+
+在项目根目录运行以下命令即可检查启动入口、ROS 消息、SDK、HDF5 和 Qt。验证可以在连接手柄之前完成。
+
+```bash
+conda activate wbc-rl
+source /opt/ros/humble/setup.bash
+command -v pico-controller-ros2 pico-data-collection
+pico_runtime="$CONDA_PREFIX/share/pico_api"
+PYTHONPATH="$pico_runtime${PYTHONPATH:+:$PYTHONPATH}" /usr/bin/python3 -c \
+    'import rclpy, xrobotoolkit_sdk; from geometry_msgs.msg import PoseStamped; from sensor_msgs.msg import Joy; print("ROS 和 PICO SDK 正常")'
+"$pico_runtime/recorder-venv/bin/python" -c \
+    'import h5py, scipy; from matplotlib.backends import backend_qt5agg; print("HDF5 和 Qt 正常", h5py.__version__)'
+python replay.py --help
+./start.sh --help
+```
+
 ## 快速开始
 
 1. 在已配置 `wbc-rl` Conda 环境、ROS 2 Humble 和 GNOME Terminal 的桌面上运行。将 PICO 连接到电脑端 XRoboToolkit，在设备的 **Tracking** 页面打开 **Controller** 和 **Send**。

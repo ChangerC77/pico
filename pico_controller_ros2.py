@@ -41,7 +41,7 @@ class PicoControllerNode(Node):
             self.pose_pubs[side] = self.create_publisher(PoseStamped, f"{topic}/pose", 10)
             self.tracking_pubs[side] = self.create_publisher(PoseStamped, f"{topic}/tracking_pose", 10)
             self.joy_pubs[side] = self.create_publisher(Joy, f"{topic}/joy", 10)
-        self.create_timer(0.02, self.timer_callback)
+        self.create_timer(1.0 / 60, self.timer_callback)
         self.get_logger().info("开始发布左右手柄的帧间位姿增量")
 
     def read_pose(self, device):

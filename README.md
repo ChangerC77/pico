@@ -92,10 +92,29 @@ python replay.py --help
 ./start.sh --help
 ```
 
+## 双机采集时设置 ROS_DOMAIN_ID
+
+同一局域网内，ROS 2 节点默认使用域 `0`，两台电脑上的采集程序都可能收到同一组 `/pico/...` 话题。两套设备独立采集时，先让每台 PICO 头显连接到配套电脑的 XRoboToolkit PC Service，再为两台电脑选择不同的 ROS 域。[ROS 2 Humble 域 ID 说明](https://github.com/ros2/ros2_documentation/blob/humble/source/Concepts/Intermediate/About-Domain-ID.rst)
+
+在各自的项目目录运行 `./start.sh` 或 `./start.sh 6`。终端会先显示当前 `ROS_DOMAIN_ID`。按**回车**或输入 `0` 沿用当前值，输入 `1` 可为本次采集改用新的域 ID。例如在电脑 A 输入 `31`，在电脑 B 输入 `32`。随后启动的发布、可视化和采集节点都会使用所选的域。
+
+也可以用 `--domain-id` 指定启动时显示的初始值。
+
+| 采集电脑 | 启动命令 |
+| --- | --- |
+| 电脑 A | `./start.sh --domain-id 31 6` |
+| 电脑 B | `./start.sh --domain-id 32 6` |
+
+`--domain-id` 放在菜单序号之前。省略时，初始值取自环境变量 `ROS_DOMAIN_ID`，默认是 `0`。非交互启动直接使用初始值。若要切换已运行的采集会话，先在主菜单选 `0` 保存退出，再重新启动并选择新域。
+
+单独运行 ROS 2 命令时也要指定对应的域。例如在电脑 A 查看发布频率，可运行 `ROS_DOMAIN_ID=31 ros2 topic hz /pico/left_handle/tracking_pose`。
+
+验证时，两台电脑都启动选项 `6`，只移动 A 的手柄，应只有 A 的三维视图跟随该动作。再移动 B 的手柄，确认只有 B 的视图跟随。
+
 ## 快速开始
 
 1. 在已配置 `wbc-rl` Conda 环境、ROS 2 Humble 和 GNOME Terminal 的桌面上运行。将 PICO 连接到电脑端 XRoboToolkit，在设备的 **Tracking** 页面打开 **Controller** 和 **Send**。
-2. 在项目目录运行以下命令。`start.sh` 会自动激活 `wbc-rl`，选项 `6` 一次启动发布、左右手输出、三维视图和采集程序。
+2. 单机采集在项目目录运行以下命令，双机采集使用上一节中各自的启动命令。`start.sh` 会自动激活 `wbc-rl`，选项 `6` 一次启动发布、左右手输出、三维视图和采集程序。
 
    ```bash
    cd ~/wbc-rl/pico_api

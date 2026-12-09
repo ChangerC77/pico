@@ -9,6 +9,9 @@ import numpy as np
 from PIL import Image
 
 
+MODEL_DIR = Path(__file__).resolve().parents[1] / "assets" / "pico4u"
+
+
 def _read_fbx(path):
     from vtkmodules.vtkIOGeometry import vtkOBJReader
 
@@ -43,12 +46,9 @@ def load_controller(side):
     from vtkmodules.util.numpy_support import numpy_to_vtk, vtk_to_numpy
     from vtkmodules.vtkFiltersCore import vtkCellDataToPointData, vtkCleanPolyData, vtkDecimatePro
 
-    default = Path.home() / "umi-headset-client" / "PICO Unity Integration SDK"
-    sdk = Path(os.environ.get("PICO_UNITY_SDK", default)).expanduser()
-    model_dir = sdk / "Assets/Resources/Controller/PICO 4U"
-    path = model_dir / "Animation/mesh" / f"o_com_PICO4U_{side}_01.fbx"
+    path = MODEL_DIR / f"o_com_PICO4U_{side}_01.fbx"
     if not path.is_file():
-        raise FileNotFoundError(f"找不到 {path}，可用 PICO_UNITY_SDK 指定 SDK 根目录")
+        raise FileNotFoundError(f"找不到手柄模型 {path}")
     source = _read_fbx(path)
     if not source.GetNumberOfPolys() or source.GetPointData().GetTCoords() is None:
         raise ValueError(f"{path.name} 缺少三角面或贴图坐标")
@@ -59,7 +59,7 @@ def load_controller(side):
     # Sample before welding UV seams. Transferring colors along the surface
     # keeps the black buttons distinct from the adjacent white faceplate.
     uv = vtk_to_numpy(source.GetPointData().GetTCoords())[triangles(source)].mean(axis=1)
-    with Image.open(model_dir / "Textures/o_com_sparrow_01_b.png") as image:
+    with Image.open(MODEL_DIR / "o_com_sparrow_01_b.png") as image:
         texture = np.asarray(image.convert("RGB"))
     height, width = texture.shape[:2]
     cols = np.clip((uv[:, 0] * width).astype(int), 0, width - 1)

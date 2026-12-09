@@ -16,7 +16,7 @@ sudo apt install gnome-terminal python3-venv python3-numpy python3-scipy \
     python3-matplotlib python3-pyqt5 python3-pil
 ```
 
-如需显示 PICO 4 Ultra 手柄模型，再安装 `python3-vtk9` 和 `libassimp5`，并将 `PICO_UNITY_SDK` 指向本地 PICO Unity Integration SDK 的根目录。缺少模型时，界面会用方框和坐标轴显示位姿。
+实时可视化和回放从项目的 [assets/pico4u/](assets/pico4u/) 读取左右手柄的 FBX 模型和共用的 PNG 贴图。资源来自 PICO Unity Integration SDK 3.1.2，随附 [PICO 版权声明](assets/pico4u/LICENSE.md)。显示模型还需安装 `python3-vtk9` 和 `libassimp5`。
 
 ### 2. 配置 wbc-rl
 
@@ -74,6 +74,15 @@ BASH
 
 chmod +x "$CONDA_PREFIX/bin/pico-controller-ros2" "$CONDA_PREFIX/bin/pico-data-collection"
 ```
+
+### 项目目录外的运行文件
+
+| 文件或目录 | 用途 |
+| --- | --- |
+| `$CONDA_PREFIX/bin/pico-controller-ros2`、`$CONDA_PREFIX/bin/pico-data-collection` | 菜单调用的启动脚本，按上一节生成。 |
+| `$CONDA_PREFIX/share/pico_api/` | `src` 链接到本项目，`xrobotoolkit_sdk` 链接到已安装的 Python SDK，`recorder-venv/` 提供采集和回放环境。移动项目后需更新 `src` 链接。 |
+| `/opt/ros/humble/`、`/opt/apps/roboticsservice/` | 本机安装的 ROS 2 Humble 和 XRoboToolkit PC Service，用于实时发布与采集。 |
+| `${XDG_CONFIG_HOME:-$HOME/.config}/pico_api/<主机名>/ros_domain_id` | 菜单为当前用户和电脑保存的 ROS 域 ID。 |
 
 ### 验证环境
 
@@ -202,3 +211,4 @@ JSON 报告按文件列出跳变所在的手柄、帧号（从 1 开始）、数
 | `replay.py`、`recording_data.py` | 回放入口、读取新旧格式的录制 |
 | `filter_data.py` | 检查数据，生成位姿跳变的 JSON 报告 |
 | `ui/` | 实时与回放的三维界面、手柄模型及坐标轴绘制 |
+| `assets/pico4u/` | PICO 4 Ultra 左右手柄原始模型、贴图和版权声明 |

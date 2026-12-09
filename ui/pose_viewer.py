@@ -35,7 +35,7 @@ class PoseViewer(Node):
         super().__init__("pico_pose_viewer")
         plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "Noto Sans CJK JP", "DejaVu Sans"]
         self.figure = plt.figure(figsize=(8.4, 6.6))
-        self.figure.canvas.manager.set_window_title("PICO 三维位姿")
+        self.figure.canvas.manager.set_window_title("PICO 可视化")
         self.figure.subplots_adjust(left=0.04, right=0.95, top=0.86, bottom=0.10)
         self.figure.text(0.06, 0.93, "左右手柄位姿", fontsize=18, weight="bold")
         self.status = self.figure.text(0.06, 0.04, "", fontsize=10, color="#435060")

@@ -9,26 +9,69 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from recording_files import select_recording
 
-MENU = """1  新标签页：发布左右手柄追踪位姿、帧间增量和按键
-2  新标签页：实时输出左手柄相对上一帧的位姿增量
-3  新标签页：实时输出右手柄相对上一帧的位姿增量
-4  三维可视化：在同一追踪坐标系中显示左右手柄
-5  新标签页：将双手帧间增量和追踪位姿录入 data/（右手柄 A 开始，B 停止保存）
-6  一键启动 1–5：发布、左手输出、右手输出、三维可视化、HDF5 采集
-7  选择 data/ 中的录制文件，回放左右手柄位姿
-0  保存并关闭本次打开的所有程序和标签页，退出菜单"""
+MENU_LABELS = {
+    "1": "修改ROS_DOMAIN_ID",
+    "2": "发布位姿",
+    "3": "输出左手位姿",
+    "4": "输出右手位姿",
+    "5": "可视化",
+    "6": "保存数据",
+    "7": "数据采集",
+    "8": "回放位姿",
+    "9": "检查数据",
+    "0": "退出程序",
+}
+MENU = "\n".join(f"{number}  {label}" for number, label in MENU_LABELS.items())
 
 PUBLISHER = "pico-controller-ros2"
 RECORDER = "pico-data-collection"
 POSE_VIEWS = {
-    "2": ("PICO 左手柄位姿", "/pico/left_handle/pose"),
-    "3": ("PICO 右手柄位姿", "/pico/right_handle/pose"),
+    "3": "/pico/left_handle/relative_pose",
+    "4": "/pico/right_handle/relative_pose",
 }
-PROGRAM_CHOICES = ("1", *POSE_VIEWS, "4", "5")
-VALID_CHOICES = ("0", *PROGRAM_CHOICES, "6", "7")
+PROGRAM_CHOICES = ("2", *POSE_VIEWS, "5", "6")
+
+
+def domain_id(value):
+    if value.isascii() and value.isdigit() and len(value) <= 3 and int(value) <= 232:
+        return str(int(value))
+    raise ValueError("域 ID 必须是 0 到 232 的整数。")
+
+
+def set_domain(value, path, *, next_session=False):
+    if not next_session:
+        os.environ["ROS_DOMAIN_ID"] = value
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=path.parent) as temp:
+            pending = Path(temp) / path.name
+            pending.write_text(value + "\n", encoding="ascii")
+            pending.replace(path)
+    except OSError as error:
+        print(f"无法保存域 ID 到 {path}：{error}", file=sys.stderr)
+        return
+    print(f"已保存 ROS_DOMAIN_ID={value}。", flush=True)
+    if next_session:
+        print("本次会话已有 ROS 节点在运行。选 0 保存退出后，重新启动即可切换到新域。")
+
+
+def change_domain(tabs, path):
+    while True:
+        answer = input("请输入新的域 ID（0–232，回车返回菜单）：").strip()
+        if not answer:
+            return
+        try:
+            value = domain_id(answer)
+        except ValueError as error:
+            print(error)
+            continue
+        active = any(tab.choice in PROGRAM_CHOICES for tab in tabs)
+        set_domain(value, path, next_session=active and value != os.environ.get("ROS_DOMAIN_ID", "0"))
+        return
 
 
 @dataclass
@@ -101,7 +144,7 @@ def close_tabs(tabs):
     for tab in tabs:
         tab.send_signal(signal.SIGTERM)
     for tab in tabs:
-        if tab.choice == "1" and not select.select([tab.process_fd], [], [], 3)[0]:
+        if tab.choice == "2" and not select.select([tab.process_fd], [], [], 3)[0]:
             # The PICO SDK can block in close(). Only the publisher has a time limit.
             tab.send_signal(signal.SIGKILL)
         select.select([tab.process_fd], [], [])
@@ -109,69 +152,111 @@ def close_tabs(tabs):
 
 
 def launch_program(tabs, choice, options):
-    if choice == "1":
-        open_tab(tabs, choice, PUBLISHER, "PICO 手柄发布", options)
+    title = f"PICO {MENU_LABELS[choice]}"
+    if choice == "2":
+        open_tab(tabs, choice, PUBLISHER, title, options)
     elif choice in POSE_VIEWS:
-        title, topic = POSE_VIEWS[choice]
+        topic = POSE_VIEWS[choice]
         open_tab(tabs, choice, "/bin/bash", title, [
             "-c", 'source /opt/ros/humble/setup.bash && exec ros2 topic echo "$@"',
             "pico-pose", topic, "geometry_msgs/msg/PoseStamped",
             "--no-daemon", "--field", "pose", "--flow-style", *options,
         ])
-    elif choice == "4":
+    elif choice == "5":
         project_dir = Path(__file__).resolve().parent
-        open_tab(tabs, choice, "/bin/bash", "PICO 三维位姿", [
+        open_tab(tabs, choice, "/bin/bash", title, [
             "-c", 'source /opt/ros/humble/setup.bash && '
                   'export PYTHONPATH="$1${PYTHONPATH:+:$PYTHONPATH}" && shift && '
                   'exec /usr/bin/python3 -m ui.pose_viewer "$@"',
             "pico-viewer", str(project_dir), *options,
         ])
-    elif choice == "5":
-        open_tab(tabs, choice, RECORDER, "PICO 数据采集", options)
-    elif choice == "7":
+    elif choice == "6":
+        open_tab(tabs, choice, RECORDER, title, options)
+    elif choice == "8":
         script = Path(__file__).resolve().with_name("replay.py")
-        title = "PICO 录制回放"
         if len(options) <= 1 and not (options and options[0].startswith("-")):
             path = select_recording(options[0] if options else None)
             if path is None:
                 return
-            title = f"PICO 回放 · {path.name}"
+            title = f"{title} · {path.name}"
             options = [str(path)]
         open_tab(tabs, choice, "python", title, [str(script), *options])
+    elif choice == "9":
+        if not options:
+            path = select_recording(action="检查")
+            if path is None:
+                return
+            options = [str(path)]
+        result = subprocess.run([Path(__file__).resolve().with_name("start.sh"), "9", *options])
+        if result.returncode:
+            print(f"数据检查返回退出码 {result.returncode}。", file=sys.stderr, flush=True)
+        if sys.stdin.isatty():
+            input("按回车返回主菜单。")
 
 
 def main(args):
+    override = None
+    if args[:1] == ["--domain-id"]:
+        try:
+            override = domain_id(args[1] if len(args) > 1 else "")
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 2
+        args = args[2:]
     if args and args[0] in ("-h", "--help"):
         print(MENU)
         return 0
-    if args and args[0] not in VALID_CHOICES:
+    if args and args[0] not in MENU_LABELS:
         print(f"无效序号：{args[0]}\n{MENU}", file=sys.stderr)
         return 2
 
-    tabs = []
     choice = args[0] if args else None
+    if choice == "0":
+        return 0
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    domain_file = config / "pico_api" / socket.gethostname() / "ros_domain_id"
+    if override is None:
+        try:
+            os.environ["ROS_DOMAIN_ID"] = domain_id(domain_file.read_text(encoding="ascii").strip())
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError) as error:
+            print(f"无法读取已保存的域 ID，将使用当前环境设置：{error}", file=sys.stderr)
+    elif choice == "8":
+        os.environ["ROS_DOMAIN_ID"] = override
+    else:
+        set_domain(override, domain_file)
+    if choice is not None and choice != "8":
+        print(f"当前 ROS_DOMAIN_ID={os.environ.get('ROS_DOMAIN_ID', '0')}", flush=True)
+
+    tabs = []
     options = args[1:]
     try:
         while True:
             if choice is None:
+                print(f"当前 ROS_DOMAIN_ID={os.environ.get('ROS_DOMAIN_ID', '0')}")
                 print(MENU, flush=True)
-                choice = input("请选择序号 [0-7]：").strip()
+                choice = input("请选择序号 [0-9]：").strip()
             if choice == "0":
                 break
-            if choice not in VALID_CHOICES:
-                print("请输入 0 到 7 之间的序号。", file=sys.stderr)
+            if choice not in MENU_LABELS:
+                print("请输入 0 到 9 之间的序号。", file=sys.stderr)
                 choice = None
                 continue
             for tab in tabs.copy():
                 if not tab.running():
                     os.close(tab.process_fd)
                     tabs.remove(tab)
-            choices = PROGRAM_CHOICES if choice == "6" else (choice,)
+            if choice == "1":
+                change_domain(tabs, domain_file)
+                choice, options = None, []
+                continue
+            choices = PROGRAM_CHOICES if choice == "7" else (choice,)
             for number in choices:
-                if choice == "6" and any(tab.choice == number for tab in tabs):
+                if choice == "7" and any(tab.choice == number for tab in tabs):
                     continue
-                # As before, extra arguments to 6 configure the recorder.
-                program_options = options if number == choice or number == "5" else []
+                # As before, extra arguments to 7 configure the recorder.
+                program_options = options if number == choice or number == "6" else []
                 try:
                     launch_program(tabs, number, program_options)
                 except (OSError, RuntimeError, subprocess.CalledProcessError) as error:

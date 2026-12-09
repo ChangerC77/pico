@@ -1,0 +1,54 @@
+{
+  "summary": {
+    "report": "/home/basal/wbc-rl/pico_api/data/303_filter_report.json",
+    "total_files": 1,
+    "files_with_jumps": 1,
+    "failed_files": 0
+  },
+  "input_dir": "/home/basal/wbc-rl/pico_api/data",
+  "threshold_cm": 10.0,
+  "rotation_deg": null,
+  "max_dt_ms": 33.333333333333336,
+  "files": [
+    {
+      "file": "303.h5",
+      "frames": 1778,
+      "checked_intervals": 1695,
+      "skipped_intervals": 82,
+      "jumps": [
+        {
+          "index": 279,
+          "frame": 280,
+          "hand": "left",
+          "dt_ms": 16.675751,
+          "translation_cm": 13.677246481058855,
+          "rotation_deg": 17.761560950154518
+        },
+        {
+          "index": 279,
+          "frame": 280,
+          "hand": "right",
+          "dt_ms": 16.675751,
+          "translation_cm": 16.781217754865665,
+          "rotation_deg": 26.13943456727505
+        },
+        {
+          "index": 565,
+          "frame": 566,
+          "hand": "right",
+          "dt_ms": 16.670324,
+          "translation_cm": 11.794304476421782,
+          "rotation_deg": 20.577376685289124
+        },
+        {
+          "index": 863,
+          "frame": 864,
+          "hand": "right",
+          "dt_ms": 16.664546,
+          "translation_cm": 10.026747813798584,
+          "rotation_deg": 15.503813933591744
+        }
+      ]
+    }
+  ]
+}

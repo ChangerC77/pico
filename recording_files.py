@@ -1,4 +1,4 @@
-"""Allocate numbered recording files and select completed recordings for playback."""
+"""Allocate numbered recording files and select completed recordings."""
 
 import os
 import re
@@ -28,7 +28,7 @@ def reserve_recording(directory):
         partial.unlink()
 
 
-def select_recording(argument=None, directory=DATA_DIR):
+def select_recording(argument=None, directory=DATA_DIR, *, action="回放"):
     if argument is not None:
         path = Path(argument).expanduser()
         if path.parent == Path(".") and not path.is_file():
@@ -48,7 +48,7 @@ def select_recording(argument=None, directory=DATA_DIR):
                    key=lambda p: (p.stat().st_mtime_ns, p.name), reverse=True)
     if not files:
         raise FileNotFoundError(f"{directory} 中没有已保存的 .h5 文件，请先录制并按 B 保存。")
-    print(f"请选择要回放的文件（{directory}）")
+    print(f"请选择要{action}的录制文件（{directory}）")
     # Keep a numeric recording's menu number stable, even when files are removed.
     numbered = {}
     for path in sorted(files, key=lambda p: len(p.stem)):
@@ -61,11 +61,12 @@ def select_recording(argument=None, directory=DATA_DIR):
     for i, path in sorted(numbered.items()):
         print(f"  {i}  {path.name}")
         choices[str(i)] = choices[path.name] = path
+    prompt = "输入列表序号或文件名（回车播放最新，0 返回）：" if action == "回放" else "请输入数据集序号（0 返回）："
     while True:
-        answer = input("输入列表序号或文件名（回车播放最新，0 返回）：").strip()
+        answer = input(prompt).strip()
         if answer == "0":
             return None
-        if not answer:
+        if not answer and action == "回放":
             return files[0]
         selected = choices.get(answer) or choices.get(f"{answer}.h5")
         if selected is not None:

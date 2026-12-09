@@ -20,7 +20,7 @@ class ReplayViewer:
         self.started_at = None
         plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "Noto Sans CJK JP", "DejaVu Sans"]
         self.figure = plt.figure(figsize=(8.6, 7))
-        self.figure.canvas.manager.set_window_title(f"PICO 录制回放 · {filename}")
+        self.figure.canvas.manager.set_window_title(f"PICO 回放位姿 · {filename}")
         self.figure.subplots_adjust(left=0.04, right=0.96, top=0.86, bottom=0.17)
         self.figure.text(0.06, 0.95, filename, fontsize=13, weight="bold")
         self.figure.text(0.06, 0.90, caption, fontsize=10)

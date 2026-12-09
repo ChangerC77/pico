@@ -8,8 +8,8 @@ from mpl_toolkits.mplot3d.art3d import Line3DCollection, Poly3DCollection
 
 # Box dimensions are used only when a controller asset is unavailable.
 DEVICES = (
-    ("左手柄", "pico/left_handle/tracking_pose", "#007a76", (0.055, 0.13, 0.065), "left"),
-    ("右手柄", "pico/right_handle/tracking_pose", "#bd640c", (0.055, 0.13, 0.065), "right"),
+    ("左手柄", "pico/left_handle/absolute_pose", "#007a76", (0.055, 0.13, 0.065), "left"),
+    ("右手柄", "pico/right_handle/absolute_pose", "#bd640c", (0.055, 0.13, 0.065), "right"),
 )
 CORNERS = np.array(list(product((-0.5, 0.5), repeat=3)))
 FACES = np.array([[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1],

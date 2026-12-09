@@ -33,20 +33,21 @@ class PicoControllerNode(Node):
         self.last_device_stamp = None
         self.last_frame_at = monotonic()
         self.previous_poses = {}
-        self.pose_pubs = {}
-        self.tracking_pubs = {}
+        self.relative_pose_pubs = {}
+        self.absolute_pose_pubs = {}
         self.joy_pubs = {}
         for side in FACE_BUTTONS:
             topic = f"pico/{side}_handle"
-            self.pose_pubs[side] = self.create_publisher(PoseStamped, f"{topic}/pose", 10)
-            self.tracking_pubs[side] = self.create_publisher(PoseStamped, f"{topic}/tracking_pose", 10)
+            self.relative_pose_pubs[side] = self.create_publisher(PoseStamped, f"{topic}/relative_pose", 10)
+            self.absolute_pose_pubs[side] = self.create_publisher(PoseStamped, f"{topic}/absolute_pose", 10)
             self.joy_pubs[side] = self.create_publisher(Joy, f"{topic}/joy", 10)
         self.create_timer(1.0 / 60, self.timer_callback)
-        self.get_logger().info("开始发布左右手柄的帧间位姿增量")
+        self.get_logger().info("开始发布左右手柄的原始绝对位姿（absolute_pose）和相对上一帧的位姿（relative_pose）")
 
     def read_pose(self, device):
         try:
-            return tracking_pose(self.client.get_pose_by_name(device))
+            raw_pose = tuple(self.client.get_pose_by_name(device))
+            return raw_pose, tracking_pose(raw_pose)
         except Exception as error:
             self.get_logger().warning(f"{device} 位姿不可用：{error}", throttle_duration_sec=2.0)
             return None
@@ -95,13 +96,13 @@ class PicoControllerNode(Node):
             if controller is None:
                 self.previous_poses.pop(side, None)
             else:
-                position, rotation = controller
-                self.tracking_pubs[side].publish(pose_message(position, rotation.as_quat(), stamp, TRACKING_FRAME))
+                raw_pose, current = controller
+                self.absolute_pose_pubs[side].publish(pose_message(raw_pose[:3], raw_pose[3:], stamp, TRACKING_FRAME))
                 previous = self.previous_poses.get(side)
                 if previous is not None:
-                    delta, orientation = relative_pose(previous, controller)
-                    self.pose_pubs[side].publish(pose_message(delta, orientation, stamp, PREVIOUS_FRAMES[side]))
-                self.previous_poses[side] = controller
+                    delta, orientation = relative_pose(previous, current)
+                    self.relative_pose_pubs[side].publish(pose_message(delta, orientation, stamp, PREVIOUS_FRAMES[side]))
+                self.previous_poses[side] = current
             if joys[side] is not None:
                 self.joy_pubs[side].publish(joys[side])
 

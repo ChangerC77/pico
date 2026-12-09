@@ -112,7 +112,7 @@ class DataCollector(Node):
         self.pose_caches = {}
         self.button_frames = deque()
         for side in PREVIOUS_FRAMES:
-            for topic, key in (("pose", side), ("tracking_pose", f"{side}_tracking")):
+            for topic, key in (("relative_pose", side), ("absolute_pose", f"{side}_tracking")):
                 cache = self.pose_caches[key] = {}
                 self.create_subscription(PoseStamped, f"pico/{side}_handle/{topic}",
                                          partial(self.on_pose, cache), QUEUE_SIZE)
